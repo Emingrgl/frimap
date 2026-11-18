@@ -1,0 +1,170 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Seyahatin üyesi mi? (üst belgedeki collaboratorIds'e bakar)
+    function isTripMember(tripId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/trips/$(tripId))
+        && request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.collaboratorIds;
+    }
+
+    // ---------- Kullanıcı profilleri ----------
+    match /users/{userId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.email is string
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && request.resource.data.color is string;
+
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && request.resource.data.color is string;
+
+      allow delete: if false;
+    }
+
+    // ---------- Davet kodları ----------
+    // Yalnızca tek tek okunabilir (get). Liste alınamaz, böylece kodlar taranamaz.
+    match /inviteCodes/{code} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && code.matches('^[A-HJKMNP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['tripId', 'ownerId'])
+        && request.resource.data.keys().hasAll(['tripId', 'ownerId'])
+        && request.resource.data.tripId is string
+        && request.resource.data.ownerId == request.auth.uid;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ---------- Seyahatler ----------
+    function validTripData(d) {
+      return d.title is string
+        && d.title.size() >= 1 && d.title.size() <= 80
+        && d.startDate is string && d.startDate.size() == 10
+        && d.endDate is string && d.endDate.size() == 10
+        && d.startDate <= d.endDate
+        && d.targetBudget is number && d.targetBudget >= 0
+        && d.currency in ['TRY', 'EUR', 'USD']
+        && d.ownerId is string
+        && d.inviteCode is string && d.inviteCode.size() == 6
+        && d.collaboratorIds is list
+        && d.collaborators is map
+        && d.updatedAt is timestamp;
+    }
+
+    // Sahip: yalnızca meta veriyi değiştirir; üyelik ve kod alanları sabit kalır.
+    function isOwnerEdit() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return before.ownerId == request.auth.uid
+        && validTripData(after)
+        && after.ownerId == before.ownerId
+        && after.inviteCode == before.inviteCode
+        && after.collaboratorIds == before.collaboratorIds
+        && after.collaborators == before.collaborators;
+    }
+
+    // Katılma: üye olmayan biri yalnızca kendini ekleyebilir (en fazla 10 üye).
+    function isJoining() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return !(request.auth.uid in before.collaboratorIds)
+        && after.diff(before).affectedKeys().hasOnly(['collaboratorIds', 'collaborators', 'updatedAt'])
+        && after.updatedAt is timestamp
+        && after.collaboratorIds.size() == before.collaboratorIds.size() + 1
+        && after.collaboratorIds.hasAll(before.collaboratorIds)
+        && request.auth.uid in after.collaboratorIds
+        && after.collaboratorIds.size() <= 10
+        && after.collaborators.keys().hasOnly(after.collaboratorIds)
+        && after.collaborators.diff(before.collaborators).affectedKeys().hasOnly([request.auth.uid])
+        && after.collaborators[request.auth.uid].keys().hasOnly(['name', 'color'])
+        && after.collaborators[request.auth.uid].name is string
+        && after.collaborators[request.auth.uid].color is string;
+    }
+
+    // Ayrılma: sahip olmayan üye yalnızca kendini çıkarabilir.
+    function isLeaving() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return request.auth.uid in before.collaboratorIds
+        && request.auth.uid != before.ownerId
+        && after.diff(before).affectedKeys().hasOnly(['collaboratorIds', 'collaborators', 'updatedAt'])
+        && after.updatedAt is timestamp
+        && after.collaboratorIds.size() == before.collaboratorIds.size() - 1
+        && !(request.auth.uid in after.collaboratorIds)
+        && before.collaboratorIds.hasAll(after.collaboratorIds)
+        && after.collaborators.keys().hasOnly(after.collaboratorIds);
+    }
+
+    match /trips/{tripId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.collaboratorIds;
+
+      allow create: if isSignedIn()
+        && validTripData(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.collaboratorIds == [request.auth.uid]
+        && request.resource.data.collaborators.keys().hasOnly([request.auth.uid]);
+
+      allow update: if isSignedIn() && (isOwnerEdit() || isJoining() || isLeaving());
+
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // ---------- Duraklar ----------
+      function validStop(d) {
+        return d.keys().hasOnly([
+            'name', 'address', 'countryCode', 'location', 'order', 'arrivalDate',
+            'status', 'votes', 'transitToNext', 'lastModifiedBy'
+          ])
+          && d.keys().hasAll([
+            'name', 'address', 'countryCode', 'location', 'order', 'arrivalDate',
+            'status', 'votes', 'transitToNext', 'lastModifiedBy'
+          ])
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 120
+          && d.address is string && d.address.size() <= 300
+          && d.countryCode is string && d.countryCode.size() == 2
+          && d.location is map
+          && d.location.keys().hasOnly(['lat', 'lng'])
+          && d.location.lat is number && d.location.lat >= -90 && d.location.lat <= 90
+          && d.location.lng is number && d.location.lng >= -180 && d.location.lng <= 180
+          && d.order is number
+          && d.arrivalDate is string && d.arrivalDate.size() == 10
+          && d.status in ['confirmed', 'proposed']
+          && d.votes is list && d.votes.size() <= 10
+          && (d.transitToNext == null || d.transitToNext is map)
+          && d.lastModifiedBy is map
+          && d.lastModifiedBy.keys().hasOnly(['uid', 'name'])
+          && d.lastModifiedBy.uid == request.auth.uid
+          && d.lastModifiedBy.name is string;
+      }
+
+      match /stops/{stopId} {
+        allow read: if isTripMember(tripId);
+        allow create, update: if isTripMember(tripId) && validStop(request.resource.data);
+        allow delete: if isTripMember(tripId);
+      }
+
+      // expenses alt koleksiyonu sonraki aşamada eklenecek.
+    }
+  }
+}
