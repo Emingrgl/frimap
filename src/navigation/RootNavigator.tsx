@@ -1,7 +1,13 @@
 import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import {
+  createNavigationContainerRef,
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { NotificationBanner } from '../components/common/NotificationBanner';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import type { RootStackParamList } from '../types/navigation';
@@ -9,6 +15,7 @@ import { AuthStack } from './AuthStack';
 import { MainTabs } from './MainTabs';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 export function RootNavigator() {
   const { user, isLoading } = useAuth();
@@ -36,8 +43,23 @@ export function RootNavigator() {
     );
   }
 
+  const handleBannerPress = (tripId: string, type: string) => {
+    if (!navigationRef.isReady()) return;
+    if (type === 'chat_message') {
+      navigationRef.navigate('Main', {
+        screen: 'TripsTab',
+        params: { screen: 'TripChat', params: { tripId } },
+      });
+    } else {
+      navigationRef.navigate('Main', {
+        screen: 'TripsTab',
+        params: { screen: 'TripDetail', params: { tripId } },
+      });
+    }
+  };
+
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer ref={navigationRef} theme={navTheme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {user ? (
           <Stack.Screen name="Main" component={MainTabs} />
@@ -45,6 +67,7 @@ export function RootNavigator() {
           <Stack.Screen name="Auth" component={AuthStack} />
         )}
       </Stack.Navigator>
+      {user ? <NotificationBanner onPressTrip={handleBannerPress} /> : null}
     </NavigationContainer>
   );
 }

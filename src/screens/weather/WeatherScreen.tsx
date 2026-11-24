@@ -39,8 +39,9 @@ export function WeatherScreen({ navigation, route }: Props) {
   const [activeStopId, setActiveStopId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  // İlk durak varsayılan olarak seçilir
-  const effectiveStopId = activeStopId ?? stops[0]?.id ?? null;
+  // İlk durak varsayılan olarak seçilir (seçili durak silinmişse başa döner)
+  const effectiveStopId =
+    activeStopId && stops.some((s) => s.id === activeStopId) ? activeStopId : (stops[0]?.id ?? null);
   const activeStop = useMemo(
     () => stops.find((s) => s.id === effectiveStopId),
     [stops, effectiveStopId],
@@ -175,6 +176,7 @@ export function WeatherScreen({ navigation, route }: Props) {
               ...activeWeather,
               arrivalForecast: activeDayForecast,
             }}
+            selectedDate={effectiveDate}
           />
 
           {/* 16 Günlük Yatay Tahmin Şeridi */}

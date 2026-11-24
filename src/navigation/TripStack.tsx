@@ -11,6 +11,7 @@ import { PlaceSearchScreen } from '../screens/map/PlaceSearchScreen';
 import { TransportScreen } from '../screens/transport/TransportScreen';
 import { WeatherScreen } from '../screens/weather/WeatherScreen';
 import { MembersScreen } from '../screens/social/MembersScreen';
+import { TripChatScreen } from '../screens/social/TripChatScreen';
 import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { AddExpenseScreen } from '../screens/expenses/AddExpenseScreen';
 
@@ -42,6 +43,7 @@ export function TripStack() {
       <Stack.Screen name="Transport" component={TransportScreen} options={{ title: 'Ulaşım Seçenekleri' }} />
       <Stack.Screen name="Weather" component={WeatherScreen} options={{ title: 'Hava Durumu' }} />
       <Stack.Screen name="Members" component={MembersScreen} options={{ title: 'Katılımcılar' }} />
+      <Stack.Screen name="TripChat" component={TripChatScreen} options={{ title: 'Seyahat Sohbeti' }} />
       <Stack.Screen name="Expenses" component={ExpensesScreen} options={{ title: 'Bütçe ve Harcamalar' }} />
       <Stack.Screen
         name="AddExpense"

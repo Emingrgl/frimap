@@ -22,7 +22,16 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Profil fotoğrafını seçebilmen için fotoğraf galerine erişim izni gerekir.",
+          "cameraPermission": "Profil fotoğrafı çekebilmen için kamera izni gerekir.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

@@ -11,6 +11,7 @@ interface TripSheetFooterProps {
   currentUid: string | null;
   isOwner: boolean;
   onShare: () => void;
+  onChat: () => void;
   onWeather: () => void;
   onExpenses: () => void;
   onEdit: () => void;
@@ -24,6 +25,7 @@ export function TripSheetFooter({
   currentUid,
   isOwner,
   onShare,
+  onChat,
   onWeather,
   onExpenses,
   onEdit,
@@ -92,6 +94,7 @@ export function TripSheetFooter({
       </View>
 
       <View style={{ gap: spacing.md, marginTop: spacing.lg }}>
+        <Button label="Seyahat sohbeti" onPress={onChat} variant="secondary" />
         <Button label="Bütçe ve Harcamalar" onPress={onExpenses} variant="secondary" />
         <Button label="Hava durumu" onPress={onWeather} variant="ghost" />
         {isOwner ? (

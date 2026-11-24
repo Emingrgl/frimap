@@ -15,6 +15,12 @@ service cloud.firestore {
     }
 
     // ---------- Kullanıcı profilleri ----------
+    function validUserPhoto(d) {
+      return !('photoUrl' in d)
+        || d.photoUrl == null
+        || (d.photoUrl is string && d.photoUrl.size() <= 150000);
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn();
 
@@ -26,7 +32,8 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 60
         && request.resource.data.email is string
         && request.resource.data.email.lower() == request.auth.token.email.lower()
-        && request.resource.data.color is string;
+        && request.resource.data.color is string
+        && validUserPhoto(request.resource.data);
 
       allow update: if isSignedIn()
         && request.auth.uid == userId
@@ -35,7 +42,8 @@ service cloud.firestore {
         && request.resource.data.displayName.size() >= 1
         && request.resource.data.displayName.size() <= 60
         && request.resource.data.email.lower() == request.auth.token.email.lower()
-        && request.resource.data.color is string;
+        && request.resource.data.color is string
+        && validUserPhoto(request.resource.data);
 
       allow delete: if false;
     }
@@ -207,6 +215,58 @@ service cloud.firestore {
         allow read: if isTripMember(tripId);
         allow create: if isTripMember(tripId) && validExpenseCreate(request.resource.data);
         allow update: if isTripMember(tripId) && validExpenseUpdate(request.resource.data);
+        allow delete: if isTripMember(tripId);
+      }
+
+      // ---------- Mesajlar (Seyahat Sohbeti) ----------
+      function validMessage(d) {
+        return d.keys().hasOnly([
+            'senderId', 'senderName', 'senderColor', 'text', 'createdAt'
+          ])
+          && d.keys().hasAll([
+            'senderId', 'senderName', 'senderColor', 'text', 'createdAt'
+          ])
+          && d.senderId == request.auth.uid
+          && d.senderName is string && d.senderName.size() >= 1 && d.senderName.size() <= 60
+          && d.senderColor is string && d.senderColor.size() >= 1 && d.senderColor.size() <= 20
+          && d.text is string && d.text.size() >= 1 && d.text.size() <= 1000
+          && d.createdAt is timestamp;
+      }
+
+      match /messages/{messageId} {
+        allow read: if isTripMember(tripId);
+        allow create: if isTripMember(tripId) && validMessage(request.resource.data);
+        allow update: if false;
+        allow delete: if isTripMember(tripId) && resource.data.senderId == request.auth.uid;
+      }
+
+      // ---------- Bildirimler ----------
+      function validNotification(d) {
+        return d.keys().hasOnly([
+            'tripId', 'tripTitle', 'type', 'title', 'body', 'actorId', 'actorName', 'createdAt'
+          ])
+          && d.keys().hasAll([
+            'tripId', 'tripTitle', 'type', 'title', 'body', 'actorId', 'actorName', 'createdAt'
+          ])
+          && d.tripId == tripId
+          && d.tripTitle is string && d.tripTitle.size() >= 1 && d.tripTitle.size() <= 100
+          && d.type in [
+            'trip_updated', 'member_joined', 'member_left',
+            'stop_added', 'stop_removed', 'stop_reordered',
+            'expense_added', 'expense_updated', 'expense_removed',
+            'transport_updated', 'chat_message'
+          ]
+          && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+          && d.body is string && d.body.size() >= 1 && d.body.size() <= 300
+          && d.actorId == request.auth.uid
+          && d.actorName is string && d.actorName.size() >= 1 && d.actorName.size() <= 60
+          && d.createdAt is timestamp;
+      }
+
+      match /notifications/{notificationId} {
+        allow read: if isTripMember(tripId);
+        allow create: if isTripMember(tripId) && validNotification(request.resource.data);
+        allow update: if false;
         allow delete: if isTripMember(tripId);
       }
     }

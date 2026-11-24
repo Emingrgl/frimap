@@ -29,8 +29,9 @@ export function useTripWeather(stops: Stop[]) {
       }
     });
 
+    const forceRefresh = attempt > 0;
     const promises = stops.map((stop) =>
-      fetchStopWeather(stop, controller.signal)
+      fetchStopWeather(stop, controller.signal, forceRefresh)
         .then((data) => ({ stopId: stop.id, data }))
         .catch(() => null),
     );

@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import type { Unsubscribe } from 'firebase/firestore';
 import { getDb } from '../config/firebase';
 import type { UserProfile } from '../types';
@@ -61,6 +61,10 @@ export function subscribeToUserProfile(
     (snap) => onChange(snap.exists() ? (snap.data() as UserProfile) : null),
     (error) => console.warn('Profil dinlenemedi:', error.code),
   );
+}
+
+export async function updateUserPhoto(uid: string, photoUrl: string | null): Promise<void> {
+  await updateDoc(userRef(uid), { photoUrl });
 }
 
 /** Firestore belgesi henüz yokken kullanılan geçici profil. */

@@ -1,17 +1,19 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Compass, Plane, User } from 'lucide-react-native';
+import { useNotifications } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
 import type { MainTabParamList } from '../types/navigation';
+import { ProfileStack } from './ProfileStack';
 import { TripStack } from './TripStack';
 import { ExploreScreen } from '../screens/explore/ExploreScreen';
-import { ProfileScreen } from '../screens/profile/ProfileScreen';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export function MainTabs() {
   const { theme } = useTheme();
   const { colors } = theme;
+  const { unreadCount } = useNotifications();
 
   return (
     <Tab.Navigator
@@ -42,9 +44,11 @@ export function MainTabs() {
       />
       <Tab.Screen
         name="ProfileTab"
-        component={ProfileScreen}
+        component={ProfileStack}
         options={{
           title: 'Profil',
+          headerShown: false, // Üstbilgiyi ProfileStack yönetir
+          tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
           tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
         }}
       />

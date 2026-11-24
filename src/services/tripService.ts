@@ -18,6 +18,7 @@ import type { DocumentData, Unsubscribe } from 'firebase/firestore';
 import { FIREBASE_NOT_CONFIGURED, getDb } from '../config/firebase';
 import type { Trip, TripInput, UserProfile } from '../types';
 import { generateInviteCode, isValidInviteCode, normalizeInviteCode } from '../utils/inviteCode';
+import { emitTripNotification } from './notificationService';
 
 /** Firestore hatalarını kullanıcıya gösterilecek Türkçe mesaja çevirir. */
 export function getTripErrorMessage(error: unknown): string {
@@ -128,7 +129,7 @@ export async function createTrip(owner: UserProfile, input: TripInput): Promise<
   }
 }
 
-export async function updateTrip(tripId: string, input: TripInput): Promise<void> {
+export async function updateTrip(tripId: string, input: TripInput, actor?: UserProfile): Promise<void> {
   try {
     await updateDoc(doc(getDb(), 'trips', tripId), {
       title: input.title.trim(),
@@ -141,26 +142,29 @@ export async function updateTrip(tripId: string, input: TripInput): Promise<void
   } catch (error) {
     throw new Error(getTripErrorMessage(error));
   }
+
+  if (actor) {
+    void emitTripNotification({
+      tripId,
+      tripTitle: input.title.trim(),
+      type: 'trip_updated',
+      title: 'Seyahat güncellendi',
+      body: `${actor.displayName} seyahat bilgilerini güncelledi.`,
+      actor,
+    });
+  }
 }
 
 /** Güvenlik kuralları sayfa başına en fazla 20 erişim hesapladığı için küçük parçalarla silinir. */
 const DELETE_CHUNK = 20;
 
-/** Firestore alt koleksiyonları otomatik silmez; durakları tek tek temizler. */
-async function deleteStopsOfTrip(tripId: string): Promise<void> {
+/** Firestore alt koleksiyonları otomatik silmez; belirtilen alt koleksiyonu parçalar halinde temizler. */
+async function deleteTripSubcollection(
+  tripId: string,
+  subcollection: 'stops' | 'expenses' | 'messages' | 'notifications',
+): Promise<void> {
   const db = getDb();
-  const snap = await getDocs(collection(db, 'trips', tripId, 'stops'));
-  for (let i = 0; i < snap.docs.length; i += DELETE_CHUNK) {
-    const batch = writeBatch(db);
-    snap.docs.slice(i, i + DELETE_CHUNK).forEach((d) => batch.delete(d.ref));
-    await batch.commit();
-  }
-}
-
-/** Firestore alt koleksiyonları otomatik silmez; harcamaları tek tek temizler. */
-async function deleteExpensesOfTrip(tripId: string): Promise<void> {
-  const db = getDb();
-  const snap = await getDocs(collection(db, 'trips', tripId, 'expenses'));
+  const snap = await getDocs(collection(db, 'trips', tripId, subcollection));
   for (let i = 0; i < snap.docs.length; i += DELETE_CHUNK) {
     const batch = writeBatch(db);
     snap.docs.slice(i, i + DELETE_CHUNK).forEach((d) => batch.delete(d.ref));
@@ -169,14 +173,16 @@ async function deleteExpensesOfTrip(tripId: string): Promise<void> {
 }
 
 /**
- * Seyahati, duraklarını, harcamalarını ve davet kodunu siler.
+ * Seyahati, duraklarını, harcamalarını, mesajlarını, bildirimlerini ve davet kodunu siler.
  * Sıra önemli: alt koleksiyonlar önce silinir, çünkü alt koleksiyon kuralları üst seyahat belgesinin
  * var olmasına bağlıdır. Seyahat belgesi en sona bırakılır.
  */
 export async function deleteTrip(trip: Trip): Promise<void> {
   try {
-    await deleteStopsOfTrip(trip.id);
-    await deleteExpensesOfTrip(trip.id);
+    await deleteTripSubcollection(trip.id, 'stops');
+    await deleteTripSubcollection(trip.id, 'expenses');
+    await deleteTripSubcollection(trip.id, 'messages');
+    await deleteTripSubcollection(trip.id, 'notifications');
 
     const db = getDb();
     const batch = writeBatch(db);
@@ -229,14 +235,36 @@ export async function joinTripByCode(user: UserProfile, rawCode: string): Promis
       throw joinError;
     }
 
+    void notifyMemberJoined(tripId, user);
     return { tripId, alreadyMember: false };
   } catch (error) {
     throw new Error(getTripErrorMessage(error));
   }
 }
 
+/** Katılımcı katılınca seyahat üyelerine bildirim gönderir (joinTripByCode sonrası çağrılır). */
+export async function notifyMemberJoined(tripId: string, user: UserProfile): Promise<void> {
+  await emitTripNotification({
+    tripId,
+    type: 'member_joined',
+    title: 'Yeni katılımcı',
+    body: `${user.displayName} seyahate katıldı.`,
+    actor: user,
+  });
+}
+
 /** Sahip olmayan bir üyenin seyahatten ayrılması. */
-export async function leaveTrip(tripId: string, uid: string): Promise<void> {
+export async function leaveTrip(tripId: string, uid: string, actor?: UserProfile): Promise<void> {
+  if (actor) {
+    // Üye ayrılmadan hemen önce bildirim gönderilmeli (sonrasında isTripMember false olur).
+    await emitTripNotification({
+      tripId,
+      type: 'member_left',
+      title: 'Katılımcı ayrıldı',
+      body: `${actor.displayName} seyahatten ayrıldı.`,
+      actor,
+    });
+  }
   try {
     await updateDoc(doc(getDb(), 'trips', tripId), {
       collaboratorIds: arrayRemove(uid),

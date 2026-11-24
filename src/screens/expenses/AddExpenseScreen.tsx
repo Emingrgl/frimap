@@ -154,7 +154,7 @@ export function AddExpenseScreen({ navigation, route }: Props) {
     setBusy(true);
     try {
       if (isEdit && expenseId) {
-        await updateExpense(tripId, expenseId, input);
+        await updateExpense(tripId, expenseId, input, user);
       } else {
         await addExpense(tripId, input, user);
       }

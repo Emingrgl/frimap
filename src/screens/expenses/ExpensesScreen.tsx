@@ -15,6 +15,7 @@ import { BudgetProgressBar } from '../../components/expense/BudgetProgressBar';
 import { CategoryBreakdownChart } from '../../components/expense/CategoryBreakdownChart';
 import { DebtSettlementCard } from '../../components/expense/DebtSettlementCard';
 import { ExpenseRow } from '../../components/expense/ExpenseRow';
+import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useExpenses } from '../../hooks/useExpenses';
 import { useTrip } from '../../hooks/useTrip';
@@ -31,6 +32,7 @@ type Props = NativeStackScreenProps<TripStackParamList, 'Expenses'>;
 
 export function ExpensesScreen({ navigation, route }: Props) {
   const { tripId } = route.params;
+  const { user } = useAuth();
   const { theme } = useTheme();
   const { colors, spacing } = theme;
 
@@ -71,14 +73,14 @@ export function ExpensesScreen({ navigation, route }: Props) {
           text: 'Sil',
           style: 'destructive',
           onPress: () => {
-            deleteExpense(tripId, expenseId).catch((e: unknown) =>
+            deleteExpense(tripId, expenseId, user ?? undefined, title).catch((e: unknown) =>
               Alert.alert('Silinemedi', e instanceof Error ? e.message : 'Bir hata oluştu.'),
             );
           },
         },
       ]);
     },
-    [tripId],
+    [tripId, user],
   );
 
   if (loading) return <LoadingView />;

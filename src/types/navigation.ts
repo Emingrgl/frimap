@@ -17,14 +17,23 @@ export type TripStackParamList = {
   Transport: { tripId: string; fromStopId: string; toStopId: string };
   Weather: { tripId: string };
   Members: { tripId: string };
+  TripChat: { tripId: string };
   Expenses: { tripId: string };
   AddExpense: { tripId: string; expenseId?: string };
+};
+
+export type ProfileStackParamList = {
+  ProfileHome: undefined;
+  Settings: undefined;
+  Notifications: undefined;
+  Legal: undefined;
+  Donate: undefined;
 };
 
 export type MainTabParamList = {
   TripsTab: NavigatorScreenParams<TripStackParamList>;
   ExploreTab: undefined;
-  ProfileTab: undefined;
+  ProfileTab: NavigatorScreenParams<ProfileStackParamList> | undefined;
 };
 
 export type RootStackParamList = {

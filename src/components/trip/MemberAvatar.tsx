@@ -1,10 +1,11 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 
 interface MemberAvatarProps {
   name: string;
   color: string;
   size?: number;
+  photoUrl?: string | null;
 }
 
 /** Açık renklerde (örn. sarı) okunaklılık için koyu, diğerlerinde beyaz yazı kullanır. */
@@ -18,8 +19,23 @@ function readableTextColor(hex: string): string {
   return luminance > 0.6 ? '#0F172A' : '#FFFFFF';
 }
 
-export function MemberAvatar({ name, color, size = 32 }: MemberAvatarProps) {
+export function MemberAvatar({ name, color, size = 32, photoUrl }: MemberAvatarProps) {
   const initial = name.trim().charAt(0).toLocaleUpperCase('tr-TR') || '?';
+
+  if (photoUrl) {
+    return (
+      <Image
+        source={{ uri: photoUrl }}
+        accessibilityLabel={name}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: color,
+        }}
+      />
+    );
+  }
 
   return (
     <View

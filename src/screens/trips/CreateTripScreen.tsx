@@ -97,7 +97,7 @@ export function CreateTripScreen({ navigation, route }: Props) {
     setSubmitting(true);
     try {
       if (isEditing && editingId) {
-        await updateTrip(editingId, input);
+        await updateTrip(editingId, input, user);
         navigation.goBack();
       } else {
         const tripId = await createTrip(user, input);

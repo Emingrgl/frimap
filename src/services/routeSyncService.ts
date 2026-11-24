@@ -9,6 +9,7 @@ import {
   toEndpoint,
 } from '../utils/transitCalculator';
 import { getRoadRoute } from './routingService';
+import { emitTripNotification } from './notificationService';
 import { getTripErrorMessage } from './tripService';
 
 /** Güvenlik kuralları toplu yazmada sınırlı erişim hesapladığı için küçük parçalarla yazılır. */
@@ -95,6 +96,13 @@ export async function saveTransportSelection(
     await updateDoc(doc(getDb(), 'trips', tripId, 'stops', stopId), {
       transitToNext: transit,
       lastModifiedBy: { uid: user.uid, name: user.displayName },
+    });
+    void emitTripNotification({
+      tripId,
+      type: 'transport_updated',
+      title: 'Ulaşım güncellendi',
+      body: `${user.displayName} rota ulaşım tercihini değiştirdi.`,
+      actor: user,
     });
   } catch (error) {
     throw new Error(getTripErrorMessage(error));

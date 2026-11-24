@@ -15,6 +15,7 @@ import { getDb } from '../config/firebase';
 import type { Stop, UserProfile } from '../types';
 import { nextOrderAfter, planOrderForMove, sortStops } from '../utils/stops';
 import type { PlaceResult } from './geocodingService';
+import { emitTripNotification } from './notificationService';
 import { syncTripRoutes } from './routeSyncService';
 import { getTripErrorMessage } from './tripService';
 
@@ -90,15 +91,36 @@ export async function addStop(
     throw new Error(getTripErrorMessage(error));
   }
   triggerRouteSync(tripId, user);
+  void emitTripNotification({
+    tripId,
+    type: 'stop_added',
+    title: 'Yeni durak eklendi',
+    body: `${user.displayName}, "${place.name}" durağını ekledi.`,
+    actor: user,
+  });
 }
 
-export async function deleteStop(tripId: string, stopId: string, user: UserProfile): Promise<void> {
+export async function deleteStop(
+  tripId: string,
+  stopId: string,
+  user: UserProfile,
+  stopName?: string,
+): Promise<void> {
   try {
     await deleteDoc(doc(getDb(), 'trips', tripId, 'stops', stopId));
   } catch (error) {
     throw new Error(getTripErrorMessage(error));
   }
   triggerRouteSync(tripId, user);
+  void emitTripNotification({
+    tripId,
+    type: 'stop_removed',
+    title: 'Durak silindi',
+    body: stopName
+      ? `${user.displayName}, "${stopName}" durağını sildi.`
+      : `${user.displayName} bir durağı sildi.`,
+    actor: user,
+  });
 }
 
 /**
@@ -136,4 +158,11 @@ export async function reorderStop(
     throw new Error(getTripErrorMessage(error));
   }
   triggerRouteSync(tripId, user);
+  void emitTripNotification({
+    tripId,
+    type: 'stop_reordered',
+    title: 'Rota sırası güncellendi',
+    body: `${user.displayName} durak sırasını değiştirdi.`,
+    actor: user,
+  });
 }

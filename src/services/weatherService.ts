@@ -1,9 +1,11 @@
 import { getWeatherMeta } from '../constants/weatherCodes';
 import type { Stop } from '../types';
 import type { DayForecast, StopWeather } from '../types/weather';
+import { todayIso as getLocalTodayIso } from '../utils/trips';
 
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 const CACHE_TTL_MS = 20 * 60 * 1000; // 20 dakika
+const TIMEOUT_MS = 10_000;
 
 interface CacheEntry {
   timestamp: number;
@@ -35,36 +37,59 @@ interface OpenMeteoResponse {
 }
 
 /**
- * Open-Meteo API'sinden durağın konumu için 16 günlük hava durumu tahminini çeker.
- * Varış tarihi (arrivalDate) ile eşleşen günü tespit eder.
+ * Open-Meteo API'sinden (API anahtarı gerektirmez) durağın konumu için 16 günlük
+ * hava durumu tahminini çeker. Varış tarihi (arrivalDate) ile eşleşen günü tespit eder.
  */
 export async function fetchStopWeather(
   stop: Stop,
   signal?: AbortSignal,
+  forceRefresh = false,
 ): Promise<StopWeather> {
   const cacheKey = getCacheKey(stop.location.lat, stop.location.lng, stop.arrivalDate);
-  const cached = memoryCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    return cached.data;
+  if (!forceRefresh) {
+    const cached = memoryCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+      return {
+        ...cached.data,
+        stopId: stop.id,
+        stopName: stop.name,
+        countryCode: stop.countryCode,
+      };
+    }
   }
 
-  const params = new URLSearchParams({
-    latitude: String(stop.location.lat),
-    longitude: String(stop.location.lng),
-    daily:
-      'weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max,windspeed_10m_max,precipitation_sum',
-    current_weather: 'true',
-    timezone: 'auto',
-    forecast_days: '16',
-  });
+  const dailyFields =
+    'weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max,windspeed_10m_max,precipitation_sum';
+  const url =
+    `${OPEN_METEO_URL}?latitude=${encodeURIComponent(String(stop.location.lat))}` +
+    `&longitude=${encodeURIComponent(String(stop.location.lng))}` +
+    `&daily=${dailyFields}&current_weather=true&timezone=auto&forecast_days=16`;
 
-  const url = `${OPEN_METEO_URL}?${params.toString()}`;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TIMEOUT_MS);
+  const forwardAbort = () => controller.abort();
+  signal?.addEventListener('abort', forwardAbort);
 
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (timedOut) {
+      throw new Error('Hava durumu servisi zamanında yanıt vermedi.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', forwardAbort);
+  }
 
   if (!response.ok) {
     throw new Error(`Hava durumu servisi hata verdi (${response.status})`);
@@ -93,7 +118,7 @@ export async function fetchStopWeather(
   });
 
   const matchedDay = daily.find((d) => d.date === stop.arrivalDate) ?? null;
-  const todayIso = new Date().toISOString().split('T')[0] ?? '';
+  const todayIso = getLocalTodayIso();
 
   let note: string | null = null;
   let isHistoricalOrFallback = false;

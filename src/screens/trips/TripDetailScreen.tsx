@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CalendarDays, Play, Square, Wallet } from 'lucide-react-native';
+import { CalendarDays, CloudSun, MessageCircle, Play, Square, Wallet } from 'lucide-react-native';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorView } from '../../components/common/ErrorView';
@@ -90,8 +90,30 @@ export function TripDetailScreen({ navigation, route }: Props) {
   }, [playFromStopId, stops.length, startPlayback, navigation]);
 
   useEffect(() => {
-    navigation.setOptions({ title: trip?.title ?? 'Seyahat' });
-  }, [navigation, trip?.title]);
+    navigation.setOptions({
+      title: trip?.title ?? 'Seyahat',
+      headerRight: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <Pressable
+            onPress={() => navigation.navigate('Weather', { tripId })}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Hava durumu"
+          >
+            <CloudSun size={22} color={colors.primary} />
+          </Pressable>
+          <Pressable
+            onPress={() => navigation.navigate('TripChat', { tripId })}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Seyahat sohbeti"
+          >
+            <MessageCircle size={22} color={colors.primary} />
+          </Pressable>
+        </View>
+      ),
+    });
+  }, [navigation, trip?.title, tripId, colors.primary, spacing.md]);
 
   if (loading || busy) return <LoadingView />;
   if (error) return <ErrorView message={error} onRetry={retry} />;
@@ -181,7 +203,7 @@ export function TripDetailScreen({ navigation, route }: Props) {
         style: 'destructive',
         onPress: async () => {
           try {
-            await deleteStop(tripId, stop.id, user);
+            await deleteStop(tripId, stop.id, user, stop.name);
           } catch (e) {
             Alert.alert('Silinemedi', e instanceof Error ? e.message : 'Bir hata oluştu.');
           }
@@ -220,7 +242,7 @@ export function TripDetailScreen({ navigation, route }: Props) {
         onPress: async () => {
           setBusy(true);
           try {
-            await leaveTrip(trip.id, user.uid);
+            await leaveTrip(trip.id, user.uid, user);
             navigation.popToTop();
           } catch (e) {
             setBusy(false);
@@ -267,6 +289,66 @@ export function TripDetailScreen({ navigation, route }: Props) {
             disabled={stops.length < 2}
           />
         </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
+        <Pressable
+          onPress={() => navigation.navigate('TripChat', { tripId })}
+          accessibilityRole="button"
+          style={({ pressed }) => ({
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: spacing.xs,
+            paddingVertical: spacing.sm,
+            borderRadius: radius.control,
+            backgroundColor: colors.primarySoft,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <MessageCircle size={15} color={colors.primary} />
+          <Text style={[typography.caption, { color: colors.primary, fontWeight: '700' }]}>Sohbet</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => navigation.navigate('Weather', { tripId })}
+          accessibilityRole="button"
+          style={({ pressed }) => ({
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: spacing.xs,
+            paddingVertical: spacing.sm,
+            borderRadius: radius.control,
+            backgroundColor: colors.secondarySoft,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <CloudSun size={15} color={colors.secondary} />
+          <Text style={[typography.caption, { color: colors.secondary, fontWeight: '700' }]}>
+            Hava Durumu
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => navigation.navigate('Expenses', { tripId })}
+          accessibilityRole="button"
+          style={({ pressed }) => ({
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: spacing.xs,
+            paddingVertical: spacing.sm,
+            borderRadius: radius.control,
+            backgroundColor: colors.background,
+            borderWidth: 1,
+            borderColor: colors.border,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Wallet size={15} color={colors.text} />
+          <Text style={[typography.caption, { color: colors.text, fontWeight: '700' }]}>Bütçe</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -381,6 +463,7 @@ export function TripDetailScreen({ navigation, route }: Props) {
               currentUid={user?.uid ?? null}
               isOwner={isOwner}
               onShare={() => void handleShare()}
+              onChat={() => navigation.navigate('TripChat', { tripId })}
               onWeather={() => navigation.navigate('Weather', { tripId })}
               onExpenses={() => navigation.navigate('Expenses', { tripId })}
               onEdit={() => navigation.navigate('CreateTrip', { tripId })}

@@ -14,8 +14,10 @@ export function getSmartActivitySuggestions(forecast: DayForecast): ActivitySugg
     precipitationProbMax >= 55;
 
   const isSnowy = condition === 'snow';
+  const isFoggy = condition === 'fog';
   const isHot = tempMax >= 29;
   const isPleasant = tempMax >= 16 && tempMax < 29 && !isRainy;
+  const isCool = tempMax >= 10 && tempMax < 16 && !isRainy;
   const isCold = tempMax < 10;
   const isWindy = windSpeedMax >= 32;
 
@@ -175,7 +177,46 @@ export function getSmartActivitySuggestions(forecast: DayForecast): ActivitySugg
     });
   }
 
-  // 5. Soğuk ama Karsız / Kuru Soğuk
+  // 5. Serin Gezi Havası (10°C - 15°C)
+  else if (isCool) {
+    suggestions.push({
+      id: 'cool-historic',
+      title: 'Tarihi Semtler ve Kültür Yürüyüşü',
+      description: 'Serin ve yağışsız havada hafif bir ceketle tarihi sokakları, kaleleri ve meydanları rahatça gezebilirsiniz.',
+      category: 'outdoor',
+      badge: 'Açık Hava',
+      suitability: 'highly_recommended',
+    });
+
+    suggestions.push({
+      id: 'cool-museums',
+      title: 'Müzeler ve Tarihi Yapılar',
+      description: 'Açık hava yürüyüşünü şehrin önemli müze ve kültür duraklarıyla birleştirerek dengeli bir rota oluşturun.',
+      category: 'culture',
+      badge: 'Kültür',
+      suitability: 'recommended',
+    });
+
+    suggestions.push({
+      id: 'cool-food',
+      title: 'Yerel Lokantalar ve Kahve Molası',
+      description: 'Yürüyüş arasında yöresel sıcak yemekler veya taze kahve eşliğinde keyifli bir mola verin.',
+      category: 'food',
+      badge: 'Gastronomi',
+      suitability: 'recommended',
+    });
+
+    suggestions.push({
+      id: 'cool-warning',
+      title: 'Katmanlı Giyim Önerisi',
+      description: `Gündüz ${tempMax}°C civarında seyreden hava akşam serinleyebilir. Yanınıza hafif bir mont veya hırka alın.`,
+      category: 'warning',
+      badge: 'Giyim İpucu',
+      suitability: 'caution',
+    });
+  }
+
+  // 6. Soğuk ama Karsız / Kuru Soğuk (< 10°C)
   else if (isCold) {
     suggestions.push({
       id: 'cold-indoor',
@@ -205,7 +246,19 @@ export function getSmartActivitySuggestions(forecast: DayForecast): ActivitySugg
     });
   }
 
-  // 6. Rüzgarlı Hava Uyarısı (ekstra)
+  // 7. Sisli Hava Uyarısı
+  if (isFoggy && !isRainy) {
+    suggestions.push({
+      id: 'fog-warning',
+      title: 'Sis ve Görüş Mesafesi Notu',
+      description: 'Sisli havada seyir tepelerinde manzara kapanabilir; araç kullanacaksanız takip mesafesine dikkat edin.',
+      category: 'warning',
+      badge: 'Görüş Uyarısı',
+      suitability: 'caution',
+    });
+  }
+
+  // 8. Rüzgarlı Hava Uyarısı (ekstra)
   if (isWindy && !isRainy) {
     suggestions.push({
       id: 'wind-warning',

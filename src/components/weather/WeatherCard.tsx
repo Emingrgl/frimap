@@ -8,14 +8,20 @@ import { WeatherIcon } from './WeatherIcon';
 
 interface WeatherCardProps {
   weather: StopWeather;
+  selectedDate?: string;
 }
 
-export function WeatherCard({ weather }: WeatherCardProps) {
+export function WeatherCard({ weather, selectedDate }: WeatherCardProps) {
   const { theme } = useTheme();
   const { colors, radius, spacing, typography, shadow } = theme;
 
   const forecast = weather.arrivalForecast;
   if (!forecast) return null;
+
+  const displayedDate = selectedDate || forecast.date || weather.arrivalDate;
+  const isToday = displayedDate === weather.daily[0]?.date;
+  const showCurrentTemp = isToday && weather.currentTemp !== undefined;
+  const isArrivalDay = displayedDate === weather.arrivalDate;
 
   return (
     <View
@@ -38,7 +44,9 @@ export function WeatherCard({ weather }: WeatherCardProps) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs }}>
             <Calendar size={14} color={colors.textMuted} />
             <Text style={[typography.caption, { color: colors.textMuted }]}>
-              Varış: {isoToDisplay(weather.arrivalDate)}
+              {isArrivalDay
+                ? `Varış: ${isoToDisplay(displayedDate)}`
+                : `Seçili gün: ${isoToDisplay(displayedDate)} (Varış: ${isoToDisplay(weather.arrivalDate)})`}
             </Text>
           </View>
         </View>
@@ -59,10 +67,10 @@ export function WeatherCard({ weather }: WeatherCardProps) {
       >
         <View>
           <Text style={{ fontSize: 38, fontWeight: '800', color: colors.text }}>
-            {weather.currentTemp !== undefined ? `${weather.currentTemp}°` : `${forecast.tempMax}°`}
+            {showCurrentTemp ? `${weather.currentTemp}°` : `${forecast.tempMax}°`}
           </Text>
           <Text style={[typography.caption, { color: colors.textMuted }]}>
-            {weather.currentTemp !== undefined ? 'Şu anki sıcaklık' : 'Beklenen en yüksek'}
+            {showCurrentTemp ? 'Şu anki sıcaklık' : 'Beklenen en yüksek'}
           </Text>
         </View>
 

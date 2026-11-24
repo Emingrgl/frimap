@@ -19,6 +19,7 @@ export interface UserProfile {
   displayName: string;
   email: string;
   color: string; // Kullanıcıya özel vurgu rengi
+  photoUrl?: string | null; // Profil fotoğrafı (küçük JPEG data URI)
 }
 
 export interface Collaborator {
@@ -110,4 +111,49 @@ export interface ExpenseInput {
   paidByName: string;
   date: string;
   splitWith?: string[];
+}
+
+/** trips/{tripId}/messages/{messageId} */
+export interface TripMessage {
+  id: string;
+  senderId: string; // UID
+  senderName: string;
+  senderColor: string;
+  text: string;
+  createdAt: Timestamp | null;
+}
+
+export type TripNotificationType =
+  | 'trip_updated'
+  | 'member_joined'
+  | 'member_left'
+  | 'stop_added'
+  | 'stop_removed'
+  | 'stop_reordered'
+  | 'expense_added'
+  | 'expense_updated'
+  | 'expense_removed'
+  | 'transport_updated'
+  | 'chat_message';
+
+/** trips/{tripId}/notifications/{notificationId} */
+export interface TripNotification {
+  id: string;
+  tripId: string;
+  tripTitle: string;
+  type: TripNotificationType;
+  title: string;
+  body: string;
+  actorId: string;
+  actorName: string;
+  createdAt: Timestamp | null;
+}
+
+export interface NotificationSettings {
+  enabled: boolean;
+  tripChanges: boolean;
+  expenseChanges: boolean;
+  memberChanges: boolean;
+  chatMessages: boolean;
+  soundEnabled: boolean;
 }

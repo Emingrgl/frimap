@@ -12,6 +12,7 @@ import {
 import type { DocumentData, Unsubscribe } from 'firebase/firestore';
 import { getDb } from '../config/firebase';
 import type { Expense, ExpenseInput, UserProfile } from '../types';
+import { emitTripNotification } from './notificationService';
 import { getTripErrorMessage } from './tripService';
 
 function expensesCollection(tripId: string) {
@@ -65,6 +66,13 @@ export async function addExpense(
       createdAt: serverTimestamp(),
       splitWith: input.splitWith ?? [],
     });
+    void emitTripNotification({
+      tripId,
+      type: 'expense_added',
+      title: 'Yeni harcama eklendi',
+      body: `${user.displayName}, "${input.title.trim()}" (${input.amount} ${input.currency}) harcamasını ekledi.`,
+      actor: user,
+    });
     return docRef.id;
   } catch (error) {
     throw new Error(getTripErrorMessage(error));
@@ -75,6 +83,7 @@ export async function updateExpense(
   tripId: string,
   expenseId: string,
   input: ExpenseInput,
+  actor?: UserProfile,
 ): Promise<void> {
   try {
     await updateDoc(doc(getDb(), 'trips', tripId, 'expenses', expenseId), {
@@ -87,14 +96,39 @@ export async function updateExpense(
       date: input.date,
       splitWith: input.splitWith ?? [],
     });
+    if (actor) {
+      void emitTripNotification({
+        tripId,
+        type: 'expense_updated',
+        title: 'Harcama güncellendi',
+        body: `${actor.displayName}, "${input.title.trim()}" harcamasını güncelledi.`,
+        actor,
+      });
+    }
   } catch (error) {
     throw new Error(getTripErrorMessage(error));
   }
 }
 
-export async function deleteExpense(tripId: string, expenseId: string): Promise<void> {
+export async function deleteExpense(
+  tripId: string,
+  expenseId: string,
+  actor?: UserProfile,
+  expenseTitle?: string,
+): Promise<void> {
   try {
     await deleteDoc(doc(getDb(), 'trips', tripId, 'expenses', expenseId));
+    if (actor) {
+      void emitTripNotification({
+        tripId,
+        type: 'expense_removed',
+        title: 'Harcama silindi',
+        body: expenseTitle
+          ? `${actor.displayName}, "${expenseTitle}" harcamasını sildi.`
+          : `${actor.displayName} bir harcamayı sildi.`,
+        actor,
+      });
+    }
   } catch (error) {
     throw new Error(getTripErrorMessage(error));
   }
