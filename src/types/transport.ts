@@ -32,8 +32,35 @@ export interface TransportOption {
   detail: string | null; // örn. feribot hattı adı
 }
 
+/** Aktarmalı bir seyahat seçeneğinin tek bir bacağı (örn. 1. Adım: İstanbul -> Yalova Feribot). */
+export interface TransferSubLeg {
+  fromName: string;
+  toName: string;
+  mode: TransportMode;
+  distanceKm: number;
+  durationMin: number;
+  estimatedCost: number;
+  detail?: string | null;
+}
+
+/** Aktarmalı / Kombine Ulaşım Alternatifi (Gereksinim 7). */
+export interface TransferOption {
+  id: string;
+  title: string;
+  primaryMode: TransportMode;
+  transferHubName: string;
+  legs: TransferSubLeg[];
+  totalDistanceKm: number;
+  totalDurationMin: number; // Aktarma bekleme süresi dahil
+  transferWaitMin: number;
+  estimatedCost: number;
+  badge: string; // örn. "Deniz Geçişi ile Kısayol", "Hızlı Tren Bağlantısı", "Havalimanı Aktarması"
+  notes: string[];
+}
+
 export interface LegCalculation {
   straightKm: number;
   currency: CurrencyCode;
   options: TransportOption[];
+  transferOptions: TransferOption[];
 }

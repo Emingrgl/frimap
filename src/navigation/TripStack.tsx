@@ -11,6 +11,8 @@ import { PlaceSearchScreen } from '../screens/map/PlaceSearchScreen';
 import { TransportScreen } from '../screens/transport/TransportScreen';
 import { WeatherScreen } from '../screens/weather/WeatherScreen';
 import { MembersScreen } from '../screens/social/MembersScreen';
+import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
+import { AddExpenseScreen } from '../screens/expenses/AddExpenseScreen';
 
 const Stack = createNativeStackNavigator<TripStackParamList>();
 
@@ -40,6 +42,12 @@ export function TripStack() {
       <Stack.Screen name="Transport" component={TransportScreen} options={{ title: 'Ulaşım Seçenekleri' }} />
       <Stack.Screen name="Weather" component={WeatherScreen} options={{ title: 'Hava Durumu' }} />
       <Stack.Screen name="Members" component={MembersScreen} options={{ title: 'Katılımcılar' }} />
+      <Stack.Screen name="Expenses" component={ExpensesScreen} options={{ title: 'Bütçe ve Harcamalar' }} />
+      <Stack.Screen
+        name="AddExpense"
+        component={AddExpenseScreen}
+        options={({ route }) => ({ title: route.params.expenseId ? 'Harcamayı Düzenle' : 'Harcama Ekle' })}
+      />
     </Stack.Navigator>
   );
 }

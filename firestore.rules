@@ -164,7 +164,51 @@ service cloud.firestore {
         allow delete: if isTripMember(tripId);
       }
 
-      // expenses alt koleksiyonu sonraki aşamada eklenecek.
+      // ---------- Harcamalar ----------
+      // Ortak alan doğrulaması (create ve update için)
+      function validExpenseFields(d) {
+        return d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+          && d.amount is number && d.amount > 0 && d.amount <= 1000000000
+          && d.currency in ['TRY', 'EUR', 'USD']
+          && d.category in ['transit', 'stay', 'food', 'activity', 'other']
+          && d.paidBy is string
+          && d.paidByName is string && d.paidByName.size() >= 1
+          && d.date is string && d.date.size() == 10
+          && (!('splitWith' in d) || (d.splitWith is list && d.splitWith.size() <= 20));
+      }
+
+      // Yeni harcama: izin verilen alan seti + createdAt zorunlu
+      function validExpenseCreate(d) {
+        return d.keys().hasOnly([
+            'title', 'amount', 'currency', 'category', 'paidBy', 'paidByName',
+            'date', 'createdAt', 'splitWith'
+          ])
+          && d.keys().hasAll([
+            'title', 'amount', 'currency', 'category', 'paidBy', 'paidByName',
+            'date', 'createdAt'
+          ])
+          && validExpenseFields(d);
+      }
+
+      // Güncelleme: createdAt değiştirilemez, diğer alanlar doğrulanır
+      function validExpenseUpdate(d) {
+        return d.keys().hasOnly([
+            'title', 'amount', 'currency', 'category', 'paidBy', 'paidByName',
+            'date', 'createdAt', 'splitWith'
+          ])
+          && d.keys().hasAll([
+            'title', 'amount', 'currency', 'category', 'paidBy', 'paidByName', 'date'
+          ])
+          && validExpenseFields(d)
+          && (!('createdAt' in d) || d.createdAt == resource.data.createdAt);
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if isTripMember(tripId);
+        allow create: if isTripMember(tripId) && validExpenseCreate(request.resource.data);
+        allow update: if isTripMember(tripId) && validExpenseUpdate(request.resource.data);
+        allow delete: if isTripMember(tripId);
+      }
     }
   }
 }

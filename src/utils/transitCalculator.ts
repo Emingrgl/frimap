@@ -2,9 +2,10 @@ import { COST_RATES, costRegionFor } from '../data/costRates';
 import type { LinearRate } from '../data/costRates';
 import { findFerryRoute } from '../data/ferryRoutes';
 import type { CurrencyCode, Stop, TransitToNext, TransportMode } from '../types';
-import type { LegCalculation, LegEndpoint, RoadRoute, TransportOption } from '../types/transport';
+import type { LegCalculation, LegEndpoint, RoadRoute, TransferOption, TransportOption } from '../types/transport';
 import { convertCurrency } from './currency';
 import { haversineKm } from './geo';
+import { calculateTransferOptions } from './transferCalculator';
 
 /** Kuş uçuşu mesafe bunun üzerindeyse uçak önerilir (spesifikasyon). */
 export const MIN_FLIGHT_KM = 250;
@@ -155,7 +156,9 @@ export function calculateTransportOptions({
     options.push(unavailable('ferry', 'Bu iki nokta arasında kayıtlı feribot hattı yok.'));
   }
 
-  return { straightKm, currency, options };
+  const transferOptions = calculateTransferOptions(from, to, road, currency);
+
+  return { straightKm, currency, options, transferOptions };
 }
 
 /** Otomatik varsayılan mod. Kullanıcı Ulaşım ekranından değiştirebilir. */
@@ -198,6 +201,37 @@ export function buildTransit({
     routeSource: road.status === 'ok' ? road.source : 'haversine',
     roadDistanceKm: road.status === 'ok' ? road.distanceKm : null,
     roadDurationMin: road.status === 'ok' ? road.durationMin : null,
+  };
+}
+
+interface BuildTransitFromTransferInput {
+  toStopId: string;
+  transfer: TransferOption;
+  road: RoadRoute;
+  currency: CurrencyCode;
+}
+
+/** Aktarmalı / kombine bir seçeneği Firestore'a yazılacak `transitToNext` nesnesine çevirir. */
+export function buildTransitFromTransfer({
+  toStopId,
+  transfer,
+  road,
+  currency,
+}: BuildTransitFromTransferInput): TransitToNext {
+  return {
+    toStopId,
+    mode: transfer.primaryMode,
+    distanceKm: transfer.totalDistanceKm,
+    durationMin: transfer.totalDurationMin,
+    estimatedCost: transfer.estimatedCost,
+    currency,
+    isEstimatedPrice: true,
+    encodedPolyline: road.status === 'ok' ? road.encodedPolyline : null,
+    routeSource: road.status === 'ok' ? road.source : 'haversine',
+    roadDistanceKm: road.status === 'ok' ? road.distanceKm : null,
+    roadDurationMin: road.status === 'ok' ? road.durationMin : null,
+    isTransfer: true,
+    transferSummary: transfer.title,
   };
 }
 

@@ -157,14 +157,26 @@ async function deleteStopsOfTrip(tripId: string): Promise<void> {
   }
 }
 
+/** Firestore alt koleksiyonları otomatik silmez; harcamaları tek tek temizler. */
+async function deleteExpensesOfTrip(tripId: string): Promise<void> {
+  const db = getDb();
+  const snap = await getDocs(collection(db, 'trips', tripId, 'expenses'));
+  for (let i = 0; i < snap.docs.length; i += DELETE_CHUNK) {
+    const batch = writeBatch(db);
+    snap.docs.slice(i, i + DELETE_CHUNK).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+}
+
 /**
- * Seyahati, duraklarını ve davet kodunu siler.
- * Sıra önemli: duraklar önce silinir, çünkü stops kuralları üst seyahat belgesinin
+ * Seyahati, duraklarını, harcamalarını ve davet kodunu siler.
+ * Sıra önemli: alt koleksiyonlar önce silinir, çünkü alt koleksiyon kuralları üst seyahat belgesinin
  * var olmasına bağlıdır. Seyahat belgesi en sona bırakılır.
  */
 export async function deleteTrip(trip: Trip): Promise<void> {
   try {
     await deleteStopsOfTrip(trip.id);
+    await deleteExpensesOfTrip(trip.id);
 
     const db = getDb();
     const batch = writeBatch(db);

@@ -3,7 +3,7 @@ import type { Timestamp } from 'firebase/firestore';
 export type CurrencyCode = 'TRY' | 'EUR' | 'USD';
 export type TransportMode = 'car' | 'bus' | 'train' | 'flight' | 'ferry';
 export type StopStatus = 'confirmed' | 'proposed';
-export type ExpenseCategory = 'transit' | 'stay' | 'food' | 'activity';
+export type ExpenseCategory = 'transit' | 'stay' | 'food' | 'activity' | 'other';
 
 /** Rota verisinin hangi kaynaktan geldiği. haversine = gerçek rota bulunamadı, kuş uçuşu. */
 export type RouteSource = 'ors' | 'osrm' | 'haversine';
@@ -63,6 +63,8 @@ export interface TransitToNext {
   routeSource: RouteSource;
   roadDistanceKm: number | null; // Karayolu verisi; null = karayolu bağlantısı yok
   roadDurationMin: number | null;
+  isTransfer?: boolean;
+  transferSummary?: string | null;
 }
 
 export interface LastModifiedBy {
@@ -91,5 +93,21 @@ export interface Expense {
   title: string;
   category: ExpenseCategory;
   amount: number;
+  currency: CurrencyCode;
   paidBy: string; // UID
+  paidByName: string;
+  date: string; // ISO (YYYY-MM-DD)
+  createdAt: Timestamp;
+  splitWith?: string[]; // UID listesi
+}
+
+export interface ExpenseInput {
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  currency: CurrencyCode;
+  paidBy: string;
+  paidByName: string;
+  date: string;
+  splitWith?: string[];
 }

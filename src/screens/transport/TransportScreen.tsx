@@ -6,6 +6,7 @@ import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorView } from '../../components/common/ErrorView';
 import { LoadingView } from '../../components/common/LoadingView';
+import { TransferOptionCard } from '../../components/transport/TransferOptionCard';
 import { TransportOptionCard } from '../../components/transport/TransportOptionCard';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -14,12 +15,17 @@ import { useStops } from '../../hooks/useStops';
 import { useTrip } from '../../hooks/useTrip';
 import { saveTransportSelection } from '../../services/routeSyncService';
 import type { CurrencyCode, TransportMode } from '../../types';
-import type { TransportOption } from '../../types/transport';
+import type { TransferOption, TransportOption } from '../../types/transport';
 import type { TripStackParamList } from '../../types/navigation';
 import { RATES_NOTE } from '../../utils/currency';
 import { formatDistance } from '../../utils/format';
 import { getTicketLinks } from '../../utils/ticketLinks';
-import { buildTransit, calculateTransportOptions, toEndpoint } from '../../utils/transitCalculator';
+import {
+  buildTransit,
+  buildTransitFromTransfer,
+  calculateTransportOptions,
+  toEndpoint,
+} from '../../utils/transitCalculator';
 
 type Props = NativeStackScreenProps<TripStackParamList, 'Transport'>;
 
@@ -58,6 +64,7 @@ export function TransportScreen({ navigation, route }: Props) {
   if (!road || roadLoading || !calculation) return <LoadingView message="Rota hesaplanıyor..." />;
 
   const selectedMode = from.transitToNext?.toStopId === to.id ? from.transitToNext.mode : null;
+  const isCurrentTransfer = Boolean(from.transitToNext?.isTransfer);
   const canSelect = Boolean(user) && road.status !== 'unavailable';
 
   const handleSelect = async (option: TransportOption) => {
@@ -72,6 +79,24 @@ export function TransportScreen({ navigation, route }: Props) {
       );
       // React Navigation 7'de navigate geri gitmez; mevcut TripDetail'e popTo ile dönülür.
       // Harita ekranı seçilen bacağı bir kez oynatır.
+      navigation.popTo('TripDetail', { tripId, playFromStopId: from.id });
+    } catch (e) {
+      Alert.alert('Kaydedilemedi', e instanceof Error ? e.message : 'Bir hata oluştu.');
+    } finally {
+      setSavingMode(null);
+    }
+  };
+
+  const handleSelectTransfer = async (transfer: TransferOption) => {
+    if (!user || road.status === 'unavailable') return;
+    setSavingMode(transfer.primaryMode);
+    try {
+      await saveTransportSelection(
+        tripId,
+        from.id,
+        buildTransitFromTransfer({ toStopId: to.id, transfer, road, currency }),
+        user,
+      );
       navigation.popTo('TripDetail', { tripId, playFromStopId: from.id });
     } catch (e) {
       Alert.alert('Kaydedilemedi', e instanceof Error ? e.message : 'Bir hata oluştu.');
@@ -160,13 +185,18 @@ export function TransportScreen({ navigation, route }: Props) {
         </Text>
       ) : null}
 
+      {/* Doğrudan Seçenekler */}
+      <Text style={[typography.subheading, { color: colors.text, marginTop: spacing.sm, marginBottom: spacing.sm }]}>
+        Doğrudan Seçenekler
+      </Text>
+
       {calculation.options.map((option) => (
         <TransportOptionCard
           key={option.mode}
           option={option}
           currency={currency}
           showTry={showTry}
-          selected={selectedMode === option.mode}
+          selected={!isCurrentTransfer && selectedMode === option.mode}
           saving={savingMode === option.mode}
           canSelect={canSelect}
           links={option.available ? getTicketLinks(from, to, option.mode) : []}
@@ -174,6 +204,39 @@ export function TransportScreen({ navigation, route }: Props) {
           onOpenLink={(url) => void handleOpenLink(url)}
         />
       ))}
+
+      {/* Aktarmalı ve Kombine Alternatifler (Gereksinim 7) */}
+      {calculation.transferOptions && calculation.transferOptions.length > 0 ? (
+        <View style={{ marginTop: spacing.lg }}>
+          <View style={{ marginBottom: spacing.md }}>
+            <Text style={[typography.subheading, { color: colors.text }]}>
+              Aktarmalı ve Kombine Alternatifler
+            </Text>
+            <Text style={[typography.caption, { color: colors.textMuted, marginTop: 2 }]}>
+              Farklı taşıt türlerini (feribot, hızlı tren, uçak) birleştirerek dolambaç ve trafikten kaçınan alternatifler
+            </Text>
+          </View>
+
+          {calculation.transferOptions.map((transfer) => {
+            const isThisTransferSelected =
+              isCurrentTransfer && from.transitToNext?.transferSummary === transfer.title;
+
+            return (
+              <TransferOptionCard
+                key={transfer.id}
+                transfer={transfer}
+                currency={currency}
+                showTry={showTry}
+                selected={isThisTransferSelected}
+                saving={savingMode === transfer.primaryMode}
+                canSelect={canSelect}
+                onSelect={() => void handleSelectTransfer(transfer)}
+                onOpenLink={(url) => void handleOpenLink(url)}
+              />
+            );
+          })}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

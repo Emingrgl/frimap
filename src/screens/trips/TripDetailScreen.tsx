@@ -382,6 +382,7 @@ export function TripDetailScreen({ navigation, route }: Props) {
               isOwner={isOwner}
               onShare={() => void handleShare()}
               onWeather={() => navigation.navigate('Weather', { tripId })}
+              onExpenses={() => navigation.navigate('Expenses', { tripId })}
               onEdit={() => navigation.navigate('CreateTrip', { tripId })}
               onDelete={confirmDeleteTrip}
               onLeave={confirmLeave}

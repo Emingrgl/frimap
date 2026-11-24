@@ -18,11 +18,13 @@ export function TransitSummaryRow({ transit, currency, onPress }: TransitSummary
   const { theme } = useTheme();
   const { colors, radius, spacing, typography } = theme;
 
+  const isTransfer = Boolean(transit?.isTransfer);
+
   const containerStyle = {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: spacing.sm,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: isTransfer ? colors.secondarySoft : colors.primarySoft,
     borderRadius: radius.control,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -42,14 +44,16 @@ export function TransitSummaryRow({ transit, currency, onPress }: TransitSummary
   }
 
   const cost = convertCurrency(transit.estimatedCost, transit.currency, currency);
+  const tint = isTransfer ? colors.secondary : colors.primary;
 
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={containerStyle}>
-      <ModeIcon mode={transit.mode} color={colors.primary} size={16} />
+      <ModeIcon mode={transit.mode} color={tint} size={16} />
       <Text style={[typography.caption, { color: colors.text, flex: 1 }]} numberOfLines={1}>
+        {isTransfer ? '🔄 Aktarmalı · ' : ''}
         {MODE_LABELS[transit.mode]} · {formatDuration(transit.durationMin)} · {formatDistance(transit.distanceKm)} · ≈ {formatCurrency(cost, currency)}
       </Text>
-      <ChevronRight size={16} color={colors.primary} />
+      <ChevronRight size={16} color={tint} />
     </Pressable>
   );
 }

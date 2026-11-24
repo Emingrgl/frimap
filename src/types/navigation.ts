@@ -17,6 +17,8 @@ export type TripStackParamList = {
   Transport: { tripId: string; fromStopId: string; toStopId: string };
   Weather: { tripId: string };
   Members: { tripId: string };
+  Expenses: { tripId: string };
+  AddExpense: { tripId: string; expenseId?: string };
 };
 
 export type MainTabParamList = {
